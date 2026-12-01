@@ -1,5 +1,25 @@
 # Audit: why the robot overcorrects and stops
 
+## Update after your answers (1 Dec)
+
+- **Stopping at the end works.** The robot stops at the Decider on the front sensor and does
+  the task. So B1/B2 are *latent* risks (they haven't bitten on the real course) rather than the
+  reported fault. They're still fixed in the design, because they're one bad reading away from
+  a frozen robot.
+- **The real faults are overcorrecting on bends, twitching on straights, and suddenly
+  "powering fast to the right".** That moves C1–C6 to the top. Two paths in v21 produce
+  exactly "power hard to the right":
+  1. The right reading jumps long (the opening at a bend, or a stray long echo under 65 cm),
+     so the error saturates at −8 cm and the wheels get about 52 % / 26 % (C1, C3, C5).
+  2. A front reading under 8 cm (real, or a one-loop cross-talk spike) with `left <= right`
+     picks a right pivot: left wheel at 55 %, right wheel stopped (C6). Ties go right
+     (line 177, `1 if left > right else -1`).
+- **No ECHO dividers are fitted**: E2 is confirmed, not hypothetical.
+- **The robot runs `main_v21a`, which isn't in git.** This audit is of `main_v21.py`. If v21a
+  changed any driving numbers, the line references still hold but the exact values may differ.
+
+---
+
 Read-only audit of `main_v21.py`, the current program and the newest firmware in git.
 Line numbers refer to `main_v21.py` unless another file is named. Each item has a
 likelihood: **High** means it fits the reported symptom and is likely on this course;
@@ -189,7 +209,7 @@ likelihood: **High** means it fits the reported symptom and is likely on this co
 
 ---
 
-## F. Open questions
+## F. Questions asked at Checkpoint 1 (answered 1 Dec; see the update at the top)
 
 **About the symptoms (these decide what to fix first)**
 

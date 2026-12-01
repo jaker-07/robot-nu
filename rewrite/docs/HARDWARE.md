@@ -19,6 +19,7 @@ Sources: `main_v21.py` docstring and code (current program), `main_v20.py` docst
 | Board | Raspberry Pi Pico (RP2040), 3.3 V logic | wiring diagrams, v21 docstring |
 | Language | MicroPython (`machine`, `time`, `neopixel`) | all programs |
 | Upload / run | Thonny; the program is saved as `main.py` on the Pico to run from battery | testing log trials 1–3 |
+| On the robot now | `main_v21a` (you, 1 Dec). **Not in git**: the newest file in the repo is `main_v21.py` | — |
 | Build step | None. MicroPython is interpreted, so a syntax error only shows up when the file runs | — |
 | Off-robot testing | `Simulation/` digital twin: runs a `main_vNN.py` unmodified against fake `machine`/`time`/`neopixel` modules and a model of the course (Python 3.8+, no installs) | `Simulation/README.md` |
 | Twin limitation | It runs **one file**: importing a local module (e.g. `import motors`) raises `ImportError` in the twin | `Simulation/twin/shim.py:563-574` |
@@ -28,7 +29,7 @@ Sources: `main_v21.py` docstring and code (current program), `main_v20.py` docst
 
 | Item | Value | Source |
 |---|---|---|
-| Battery | 6 × AA, "9 V" | both wiring diagrams. **UNCONFIRMED:** alkaline or NiMH (NiMH would give about 7.2 V) |
+| Battery | 6 × AA, 9 V | both wiring diagrams; you confirmed "9 V, power is right" |
 | Switch | In series with battery + | diagrams |
 | Motor supply | Battery → L298N "12V" terminal directly | diagrams |
 | Logic supply | Battery → 5 V regulator ("buck" in dwg04) → Pico VSYS (pin 39) and the sensors' 5 V rail | diagrams. **UNCONFIRMED:** regulator model and its minimum input voltage |
@@ -70,9 +71,9 @@ in software (CHANGELOG v20d).
 | Right | **GP20** | **GP21** | Front-right chamfer, 45° outward | v21 line 65 |
 
 - Supply: 5 V rail from the regulator.
-- **ECHO level shifting is UNCONFIRMED.** dwg04 shows 1 kΩ / 2 kΩ dividers. The v20
-  docstring says "No echo dividers fitted (ECHO goes straight to the Pico)". A 5 V ECHO
-  straight into an RP2040 pin is outside its rating.
+- **No ECHO voltage dividers are fitted** (confirmed by you, 1 Dec). ECHO (5 V) goes straight
+  into the Pico pins, which is outside the RP2040's 3.3 V rating (see AUDIT §E2). dwg04's dividers
+  were planned, not built.
 - Units: echo pulse width in µs; distance cm = µs / 58 (there and back).
 - Datasheet range is 2–400 cm. The code times out after 6 ms (about 100 cm) and caps readings at
   `MAX_CM` = 65 cm.
@@ -89,7 +90,7 @@ in software (CHANGELOG v20d).
 |---|---|---|
 | Pins | VCC 3V3 (pin 36), GND, OUT **GP22** | as-built diagram, v21 line 13 |
 | Logic | Active low: reads 0 while the flag is in front of it | v21 line 13, v20 `IR_ACTIVE_LOW` |
-| Type | **UNCONFIRMED** (looks like a reflective IR obstacle module) | — |
+| Type | Not specified. You confirmed it triggers only on the flag | you, 1 Dec |
 | Placement | On the mast, about 1.5 cm behind the plate front (assumed by the twin) | config.py |
 
 ### Outputs used by the tasks
@@ -134,8 +135,8 @@ From the assessment brief, page 2. All cm.
 - The Task Decider shows a flag in front of the IR sensor. The **length of time** it is held picks the
   task: about 3 s = buzzer, 5 s = light, 10 s = 360° rotation. The program decides only after the flag
   is removed. Holds under 2 s are ignored. Thresholds: under 4 s buzzer, 4–7.5 s light, 7.5 s or more spin.
-  Source: v20g/v21 and CHANGELOG. **UNCONFIRMED:** the brief doesn't describe the signal; the 3/5/10 s
-  timings come from your team.
+  Source: v20g/v21 and CHANGELOG. Confirmed exact by you (1 Dec). The IR module triggers only on the
+  flag, not on the Decider's body.
 
 ### Rules and marking (brief, rubric p.5)
 
