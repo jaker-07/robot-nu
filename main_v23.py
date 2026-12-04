@@ -16,19 +16,19 @@ import time
 import neopixel
 
 # SETTINGS: DRIVING
-BASE_SPEED = 40      # % motor power when driving straight
-MIN_SPEED = 30       # % lowest power asked of a moving motor, before trim (below this it stalls)
+BASE_SPEED = 30      # % motor power when driving straight
+MIN_SPEED = 25      # % lowest power asked of a moving motor, before trim (below this it stalls)
 MAX_SPEED = 50       # % highest power asked of a motor, before trim
 LEFT_TRIM = 1.0      # power multiplier, left motor
 RIGHT_TRIM = 1.25    # power multiplier, right motor (the weaker one)
-KP = 1.5             # % power change per cm of centring error
-DEADBAND = 2         # cm of centring error ignored (about +/-1 cm off centre)
+KP = 1.5            # % power change per cm of centring error
+DEADBAND = 1.5       # cm of centring error ignored (about +/-1 cm off centre)
 FRONT_TURN_CM = 8    # cm: wall closer than this ahead -> pivot on the spot
 MAX_CM = 65          # cm: readings are capped here; no echo or a busy sensor read MAX_CM
-SIDE_MAX_CM = 50     # cm: side readings longer than this can't be the corridor wall,
+SIDE_MAX_CM = 65     # cm: side readings longer than this can't be the corridor wall,
                      #     so they are ignored like a miss
-STOP_CM = 12         # cm: end of course = front closer than this AND a side open...
-END_CONFIRM = 5      # ...for this many loops in a row
+STOP_CM = 10         # cm: end of course = front closer than this AND a side open...
+END_CONFIRM = 3      # ...for this many loops in a row
 
 # SETTINGS: TASKS
 MIN_HOLD = 2.0       # s: flag sightings shorter than this are ignored
