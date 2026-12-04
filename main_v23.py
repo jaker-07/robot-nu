@@ -1,10 +1,6 @@
 """
 main_v23.py   GE1501 AE1 robot (Raspberry Pi Pico, MicroPython)
 
-Drives a walled corridor using three ultrasonic sensors, stops at the Task Decider,
-times how long the Decider's flag stays in front of the IR sensor, then does that task:
-about 3 s = buzzer song, about 5 s = light, about 10 s = one spin on the spot.
-
 Wiring
   L298N motor driver   ENA GP10, IN1 GP11, IN2 GP12, IN3 GP13, IN4 GP14, ENB GP15
                        (forward: left = IN2, right = IN3, as the right motor is mounted reversed)
@@ -19,10 +15,7 @@ from machine import Pin, PWM, time_pulse_us
 import time
 import neopixel
 
-
-# =====================================================================
 # SETTINGS: DRIVING
-# =====================================================================
 BASE_SPEED = 40      # % motor power when driving straight
 MIN_SPEED = 30       # % lowest power asked of a moving motor, before trim (below this it stalls)
 MAX_SPEED = 50       # % highest power asked of a motor, before trim
@@ -37,9 +30,7 @@ SIDE_MAX_CM = 50     # cm: side readings longer than this can't be the corridor 
 STOP_CM = 12         # cm: end of course = front closer than this AND a side open...
 END_CONFIRM = 5      # ...for this many loops in a row
 
-# =====================================================================
 # SETTINGS: TASKS
-# =====================================================================
 MIN_HOLD = 2.0       # s: flag sightings shorter than this are ignored
 LIGHT_FROM = 4.0     # s: flag held less than this = buzzer (3 s signal)
 SPIN_FROM = 7.5      # s: flag held at least this = spin (10 s signal); between = light (5 s)
@@ -53,9 +44,7 @@ SPIN_SPEED = 55      # % power for the spin (capped at MAX_SPEED)
 SPIN_TIME = 1.06     # s spinning: one full 360 degrees
 
 
-# =====================================================================
 # HARDWARE SETUP
-# =====================================================================
 # Motors: (speed pin, forward pin, reverse pin)
 LEFT_MOTOR = (PWM(Pin(10)), Pin(12, Pin.OUT), Pin(11, Pin.OUT))     # ENA, IN2, IN1
 RIGHT_MOTOR = (PWM(Pin(15)), Pin(13, Pin.OUT), Pin(14, Pin.OUT))    # ENB, IN3, IN4
@@ -73,9 +62,7 @@ STRIP = neopixel.NeoPixel(Pin(27), 5)    # 5 LEDs
 OFF = (0, 0, 0)
 
 
-# =====================================================================
 # MOTOR CONTROL
-# =====================================================================
 def limit(power):
     """Keep a requested power between MIN_SPEED and MAX_SPEED (0 stays 0, sign kept)."""
     if power == 0:
@@ -100,9 +87,7 @@ def set_motors(left, right):
     drive(RIGHT_MOTOR, limit(right) * RIGHT_TRIM)
 
 
-# =====================================================================
 # SENSORS
-# =====================================================================
 def read_cm(side):
     """One ping from sensor "L", "F" or "R". Returns the distance in cm along its beam,
     or MAX_CM if no echo comes back or the sensor is still busy with its last ping."""
@@ -118,9 +103,7 @@ def read_cm(side):
     return min(pulse / 58, MAX_CM)           # sound takes 58 us per cm, there and back
 
 
-# =====================================================================
 # LIGHTS
-# =====================================================================
 def show(colour):
     """Set the whole LED strip to one colour."""
     STRIP.fill(colour)
@@ -144,7 +127,6 @@ def startup_lights():
         time.sleep_ms(25)
 
 
-# =====================================================================
 # NAVIGATION
 # =====================================================================
 def navigate():
@@ -202,9 +184,7 @@ def navigate():
             set_motors(BASE_SPEED - KP * error, BASE_SPEED + KP * error)
 
 
-# =====================================================================
 # TASK DETECTION
-# =====================================================================
 def detect_task():
     """Wait for the Task Decider's flag, time how long it stays in front of the
     IR sensor, and once it has gone return the task it asks for."""
@@ -223,9 +203,7 @@ def detect_task():
             return task_spin
 
 
-# =====================================================================
 # TASKS
-# =====================================================================
 def task_buzzer():
     """Task 1: play SONG. Each note is made by switching the buzzer on and off
     at the note's frequency."""
@@ -259,10 +237,7 @@ def task_spin():
     time.sleep(SPIN_TIME)
     set_motors(0, 0)
 
-
-# =====================================================================
 # MAIN PROGRAM
-# =====================================================================
 startup_lights()         # about 2 s...
 time.sleep(1)            # ...plus 1 s = 3 s to put the robot down before it moves
 navigate()               # drive until the Task Decider
