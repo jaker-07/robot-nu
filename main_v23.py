@@ -41,7 +41,7 @@ BACKUP_TIME = 0.3    # s reversing away from the Task Decider before the spin
 BACKUP_SPEED = 50    # % power for reversing (capped at MAX_SPEED)
 BACKUP_RIGHT_TRIM = 1.55  # right-motor trim while reversing only (it is weaker in reverse)
 SPIN_SPEED = 55      # % power for the spin (capped at MAX_SPEED)
-SPIN_TIME = 1.06     # s spinning: one full 360 degrees
+SPIN_TIME = 1.118     # s spinning: one full 360 degrees
 
 
 # HARDWARE SETUP
@@ -128,7 +128,6 @@ def startup_lights():
 
 
 # NAVIGATION
-# =====================================================================
 def navigate():
     """Drive the corridor and stop at the Task Decider.
     Every loop: read the three sensors, check for the end of the course,
