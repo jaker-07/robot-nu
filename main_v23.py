@@ -3,7 +3,7 @@ main_v23.py   GE1501 AE1 robot (Raspberry Pi Pico, MicroPython)
 
 Wiring
   L298N motor driver   ENA GP10, IN1 GP11, IN2 GP12, IN3 GP13, IN4 GP14, ENB GP15
-                       (forward: left = IN2, right = IN3, as the right motor is mounted reversed)
+                       (right motor is mounted reversed)
   Ultrasonic sensors   TRIG/ECHO: left GP16/GP17, front GP18/GP19, right GP20/GP21
                        (left and right sensors point 45 degrees outwards)
   IR sensor            OUT GP22 (reads 0 while the flag is in front of it)
@@ -15,40 +15,40 @@ from machine import Pin, PWM, time_pulse_us
 import time
 import neopixel
 
-# SETTINGS: DRIVING
-BASE_SPEED = 30      # % motor power when driving straight
-MIN_SPEED = 25      # % lowest power asked of a moving motor, before trim (below this it stalls)
-MAX_SPEED = 50       # % highest power asked of a motor, before trim
-LEFT_TRIM = 1.0      # power multiplier, left motor
-RIGHT_TRIM = 1.25    # power multiplier, right motor (the weaker one)
-KP = 1.5            # % power change per cm of centring error
-DEADBAND = 1.5       # cm of centring error ignored (about +/-1 cm off centre)
-FRONT_TURN_CM = 8    # cm: wall closer than this ahead -> pivot on the spot
-MAX_CM = 65          # cm: readings are capped here; no echo or a busy sensor read MAX_CM
-SIDE_MAX_CM = 65     # cm: side readings longer than this can't be the corridor wall,
-                     #     so they are ignored like a miss
-STOP_CM = 10         # cm: end of course = front closer than this AND a side open...
+# SETTINGS: DRIVING (speeds in % motor power, distances in cm)
+BASE_SPEED = 30
+MIN_SPEED = 25       # below this the motors stall
+MAX_SPEED = 50
+LEFT_TRIM = 1.0      # power multipliers to balance the motors
+RIGHT_TRIM = 1.25
+KP = 1.5             # steering: % power change per cm off centre
+DEADBAND = 1.5       # centring error ignored below this
+FRONT_TURN_CM = 8    # wall closer than this ahead -> pivot
+MAX_CM = 65          # readings are capped here; a miss reads MAX_CM
+SIDE_MAX_CM = 65     # side readings longer than this are ignored
+STOP_CM = 10         # end of course = front closer than this AND a side open...
 END_CONFIRM = 3      # ...for this many loops in a row
 
-# SETTINGS: TASKS
-MIN_HOLD = 2.0       # s: flag sightings shorter than this are ignored
-LIGHT_FROM = 4.0     # s: flag held less than this = buzzer (3 s signal)
-SPIN_FROM = 7.5      # s: flag held at least this = spin (10 s signal); between = light (5 s)
-SONG = [(2000, 1.0)]     # buzzer: (frequency in Hz, length in s) per note, 0 Hz = rest
-LIGHT_TIME = 2.0     # s the strip stays on for the light task
-GREEN = (0, 120, 0)  # strip colour (red, green, blue), each 0-255
-BACKUP_TIME = 0.3    # s reversing away from the Task Decider before the spin
-BACKUP_SPEED = 50    # % power for reversing (capped at MAX_SPEED)
-BACKUP_RIGHT_TRIM = 1.55  # right-motor trim while reversing only (it is weaker in reverse)
-SPIN_SPEED = 55      # % power for the spin (capped at MAX_SPEED)
-SPIN_TIME = 1.118     # s spinning: one full 360 degrees
+# SETTINGS: TASKS (times in seconds)
+# Flag signals: 2 s = buzzer, 5 s = light, 10 s = spin
+MIN_HOLD = 1.0       # shorter flag sightings are ignored
+LIGHT_FROM = 3.5     # held less than this = buzzer
+SPIN_FROM = 7.5      # held at least this = spin; in between = light
+SONG = [(2000, 1.0)]     # (frequency Hz, length s) per note, 0 Hz = rest
+LIGHT_TIME = 2.0
+GREEN = (0, 120, 0)  # (red, green, blue), each 0-255
+BACKUP_TIME = 0.3
+BACKUP_SPEED = 50
+BACKUP_RIGHT_TRIM = 1.55  # right motor is weaker in reverse
+SPIN_SPEED = 55      # capped at MAX_SPEED
+SPIN_TIME = 1.118    # one full 360 degrees
 
 
 # HARDWARE SETUP
 # Motors: (speed pin, forward pin, reverse pin)
 LEFT_MOTOR = (PWM(Pin(10)), Pin(12, Pin.OUT), Pin(11, Pin.OUT))     # ENA, IN2, IN1
 RIGHT_MOTOR = (PWM(Pin(15)), Pin(13, Pin.OUT), Pin(14, Pin.OUT))    # ENB, IN3, IN4
-LEFT_MOTOR[0].freq(1000)             # 1 kHz PWM
+LEFT_MOTOR[0].freq(1000)
 RIGHT_MOTOR[0].freq(1000)
 
 # Ultrasonic sensors: (TRIG pin, ECHO pin)
@@ -57,14 +57,14 @@ SONAR = {"L": (Pin(16, Pin.OUT, value=0), Pin(17, Pin.IN)),
          "R": (Pin(20, Pin.OUT, value=0), Pin(21, Pin.IN))}
 
 IR = Pin(22, Pin.IN)                     # 0 = flag in front, 1 = clear
-BUZZER = Pin(26, Pin.OUT, value=0)       # plain on/off pin: tones are made in software
-STRIP = neopixel.NeoPixel(Pin(27), 5)    # 5 LEDs
+BUZZER = Pin(26, Pin.OUT, value=0)
+STRIP = neopixel.NeoPixel(Pin(27), 5)
 OFF = (0, 0, 0)
 
 
 # MOTOR CONTROL
 def limit(power):
-    """Keep a requested power between MIN_SPEED and MAX_SPEED (0 stays 0, sign kept)."""
+    """Clamp power to MIN_SPEED..MAX_SPEED, keeping its sign (0 stays 0)."""
     if power == 0:
         return 0
     size = max(MIN_SPEED, min(MAX_SPEED, abs(power)))
@@ -76,31 +76,28 @@ def drive(motor, power):
     speed_pin, forward_pin, reverse_pin = motor
     forward_pin.value(power > 0)
     reverse_pin.value(power < 0)
-    speed_pin.duty_u16(int(min(abs(power), 100) * 655))   # 655 = 1 % of the 0-65535 range
+    speed_pin.duty_u16(int(min(abs(power), 100) * 655))   # 655 = 1 % of 65535
 
 
 def set_motors(left, right):
-    """Set both wheels in % (negative = reverse, 0 = stop).
-    The limits apply to the requested power first and the trims after, so the
-    two wheels keep the same balance in every move."""
+    """Set both wheels in %. Limits apply first, then trims."""
     drive(LEFT_MOTOR, limit(left) * LEFT_TRIM)
     drive(RIGHT_MOTOR, limit(right) * RIGHT_TRIM)
 
 
 # SENSORS
 def read_cm(side):
-    """One ping from sensor "L", "F" or "R". Returns the distance in cm along its beam,
-    or MAX_CM if no echo comes back or the sensor is still busy with its last ping."""
+    """Distance in cm from sensor "L", "F" or "R", or MAX_CM on no echo / busy."""
     trig, echo = SONAR[side]
     if echo.value() == 1:                    # still busy from the last ping
         return MAX_CM
-    trig.on()                                # 10 microsecond trigger pulse
+    trig.on()
     time.sleep_us(10)
     trig.off()
-    pulse = time_pulse_us(echo, 1, 6000)     # echo time in us; 6 ms limit = about 1 m
-    if pulse < 0:                            # no echo
+    pulse = time_pulse_us(echo, 1, 6000)     # 6 ms timeout = about 1 m
+    if pulse < 0:
         return MAX_CM
-    return min(pulse / 58, MAX_CM)           # sound takes 58 us per cm, there and back
+    return min(pulse / 58, MAX_CM)           # 58 us per cm, there and back
 
 
 # LIGHTS
@@ -111,39 +108,36 @@ def show(colour):
 
 
 def startup_lights():
-    """Green start-up sequence, about 2 s: sweep along the strip, two flashes, fade out."""
+    """About 2 s: green sweep along the strip, two flashes, fade out."""
     show(OFF)
-    for i in range(5):                       # bright LED moves along, leaving a dim trail
+    for i in range(5):
         STRIP[i] = GREEN
         if i > 0:
-            STRIP[i - 1] = (0, 25, 0)        # dim green
+            STRIP[i - 1] = (0, 25, 0)
         STRIP.write()
         time.sleep_ms(180)
-    for colour in (OFF, GREEN, OFF, GREEN):  # two flashes
+    for colour in (OFF, GREEN, OFF, GREEN):
         show(colour)
         time.sleep_ms(150)
-    for level in range(120, -1, -8):         # fade from full green to off
+    for level in range(120, -1, -8):
         show((0, level, 0))
         time.sleep_ms(25)
 
 
 # NAVIGATION
 def navigate():
-    """Drive the corridor and stop at the Task Decider.
-    Every loop: read the three sensors, check for the end of the course,
-    then either pivot (wall ahead) or steer to stay centred between the walls."""
-    left = right = 10.0      # last good distance to each wall in cm (equal = start straight)
-    end_count = 0            # loops in a row that looked like the end of the course
-    turn = 0                 # pivot direction, kept until the front is clear: 1 left, -1 right
+    """Drive the corridor, staying centred and pivoting at walls, until the Task Decider."""
+    left = right = 10.0      # last good distance to each wall
+    end_count = 0
+    turn = 0                 # pivot direction, held until the front is clear: 1 left, -1 right
 
     while True:
-        # 1. Read the sensors. The pause stops the right sensor hearing the left's echo.
+        # Pause stops the right sensor hearing the left's echo
         raw_l = read_cm("L")
         time.sleep_ms(10)
         raw_r = read_cm("R")
         front = read_cm("F")
 
-        # 2. End of course: wall close ahead AND a side open, END_CONFIRM loops in a row
         if front < STOP_CM and max(raw_l, raw_r) >= MAX_CM:
             end_count += 1
             if end_count >= END_CONFIRM:
@@ -152,49 +146,45 @@ def navigate():
         else:
             end_count = 0
 
-        # 3. Wall distances: only readings that can be the corridor wall update them;
-        #    anything longer (an opening, or a wall further down) keeps the last value.
-        #    0.7071 = cos 45 deg, turns the 45-degree beam length into distance to the wall.
+        # Only plausible wall readings update the distances.
+        # 0.7071 = cos 45 deg, converts the angled beam to distance from the wall.
         if raw_l < SIDE_MAX_CM:
             left = raw_l * 0.7071
         if raw_r < SIDE_MAX_CM:
             right = raw_r * 0.7071
 
-        # 4. Drive
         if front < FRONT_TURN_CM:
-            # Wall ahead: pivot towards the side that reads more room right now,
-            # and keep that direction until the front is clear
+            # Pivot towards whichever side has more room
             if turn == 0:
                 if raw_l != raw_r:
                     turn = 1 if raw_l > raw_r else -1
                 else:
                     turn = 1 if left > right else -1
             if turn == 1:
-                set_motors(0, MAX_SPEED)     # left wheel stopped -> turn left
+                set_motors(0, MAX_SPEED)
             else:
-                set_motors(MAX_SPEED, 0)     # right wheel stopped -> turn right
+                set_motors(MAX_SPEED, 0)
         else:
             turn = 0
-            # Centring: positive error = closer to the right wall, so steer left
+            # Positive error = closer to the right wall, so steer left
             error = left - right
             if abs(error) <= DEADBAND:
                 error = 0
-            error = max(-8, min(8, error))   # act on at most 8 cm of error
+            error = max(-8, min(8, error))
             set_motors(BASE_SPEED - KP * error, BASE_SPEED + KP * error)
 
 
 # TASK DETECTION
 def detect_task():
-    """Wait for the Task Decider's flag, time how long it stays in front of the
-    IR sensor, and once it has gone return the task it asks for."""
+    """Time how long the flag blocks the IR sensor and return the matching task."""
     while True:
-        while IR.value() == 1:               # wait for the flag
+        while IR.value() == 1:
             time.sleep_ms(20)
         start = time.ticks_ms()
-        while IR.value() == 0:               # time how long it stays
+        while IR.value() == 0:
             time.sleep_ms(20)
-        held = time.ticks_diff(time.ticks_ms(), start) / 1000     # seconds
-        if held >= MIN_HOLD:                 # shorter = hand or glitch: keep waiting
+        held = time.ticks_diff(time.ticks_ms(), start) / 1000
+        if held >= MIN_HOLD:
             if held < LIGHT_FROM:
                 return task_buzzer
             if held < SPIN_FROM:
@@ -204,10 +194,9 @@ def detect_task():
 
 # TASKS
 def task_buzzer():
-    """Task 1: play SONG. Each note is made by switching the buzzer on and off
-    at the note's frequency."""
+    """Task 1: play SONG by toggling the buzzer pin at each note's frequency."""
     for freq, seconds in SONG:
-        if freq == 0:                        # rest
+        if freq == 0:
             time.sleep(seconds)
         else:
             half = 500000 // freq            # half a wave in microseconds
@@ -226,19 +215,20 @@ def task_light():
 
 
 def task_spin():
-    """Task 3: back away from the Task Decider, then one turn on the spot."""
-    drive(LEFT_MOTOR, -limit(BACKUP_SPEED) * LEFT_TRIM)              # reverse straight,
-    drive(RIGHT_MOTOR, -limit(BACKUP_SPEED) * BACKUP_RIGHT_TRIM)     # with the reverse trim
+    """Task 3: reverse away from the Task Decider, then spin 360 degrees."""
+    drive(LEFT_MOTOR, -limit(BACKUP_SPEED) * LEFT_TRIM)
+    drive(RIGHT_MOTOR, -limit(BACKUP_SPEED) * BACKUP_RIGHT_TRIM)
     time.sleep(BACKUP_TIME)
     set_motors(0, 0)
-    time.sleep(0.2)                          # brief stop between reversing and spinning
-    set_motors(SPIN_SPEED, -SPIN_SPEED)      # left forward, right back = spin clockwise
+    time.sleep(0.2)
+    set_motors(SPIN_SPEED, -SPIN_SPEED)      # clockwise
     time.sleep(SPIN_TIME)
     set_motors(0, 0)
 
+
 # MAIN PROGRAM
-startup_lights()         # about 2 s...
-time.sleep(1)            # ...plus 1 s = 3 s to put the robot down before it moves
-navigate()               # drive until the Task Decider
-task = detect_task()     # read the flag
-task()                   # do that task
+startup_lights()
+time.sleep(1)            # 3 s total to put the robot down before it moves
+navigate()
+task = detect_task()
+task()
