@@ -232,3 +232,25 @@ time.sleep(1)            # 3 s total to put the robot down before it moves
 navigate()
 task = detect_task()
 task()
+
+
+# =====================================================================
+# AI USE DECLARATION
+# =====================================================================
+# Format: AI Tool Used | Task or Section | Extent of Use
+#
+# 1. AI Tool Used:    Claude Code (Anthropic)
+#    Task or Section: Robot code (all versions, v1 to v23)
+#    Extent of Use:   Wrote and revised the code from our pseudocode and
+#                     our driving logs, including the v21 clean-up from
+#                     325 to 258 lines. We directed each change, tested
+#                     every version on the robot and chose which to keep
+#                     or revert.
+#
+# 2. AI Tool Used:    Claude (Anthropic)
+#    Task or Section: Run-log analysis (run_N.csv)
+#    Extent of Use:   Analysed our per-loop logs to suggest causes, e.g.
+#                     far-wall readings and a stale pivot distance. We
+#                     applied and tested the fixes on the robot.
+#
+# =====================================================================
