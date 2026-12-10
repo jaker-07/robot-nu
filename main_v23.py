@@ -28,6 +28,7 @@ MAX_CM = 65          # readings are capped here; a miss reads MAX_CM
 SIDE_MAX_CM = 65     # side readings longer than this are ignored
 STOP_CM = 10         # end of course = front closer than this AND a side open...
 END_CONFIRM = 3      # ...for this many loops in a row
+RUN_TIMEOUT_MS = 60000  # safety: stop if the end isn't found within 60 s
 
 # SETTINGS: TASKS (times in seconds)
 # Flag signals: 2 s = buzzer, 5 s = light, 10 s = spin
@@ -130,8 +131,14 @@ def navigate():
     left = right = 10.0      # last good distance to each wall
     end_count = 0
     turn = 0                 # pivot direction, held until the front is clear: 1 left, -1 right
+    start = time.ticks_ms()
 
     while True:
+        # Safety timeout: give up and stop if the end isn't found in time
+        if time.ticks_diff(time.ticks_ms(), start) > RUN_TIMEOUT_MS:
+            set_motors(0, 0)
+            return False
+
         # Pause stops the right sensor hearing the left's echo
         raw_l = read_cm("L")
         time.sleep_ms(10)
@@ -142,7 +149,7 @@ def navigate():
             end_count += 1
             if end_count >= END_CONFIRM:
                 set_motors(0, 0)
-                return
+                return True
         else:
             end_count = 0
 
@@ -227,11 +234,18 @@ def task_spin():
 
 
 # MAIN PROGRAM
-startup_lights()
-time.sleep(1)            # 3 s total to put the robot down before it moves
-navigate()
-task = detect_task()
-task()
+try:
+    startup_lights()
+    time.sleep(1)            # 3 s total to put the robot down before it moves
+    if navigate():           # False = timed out, so skip the task
+        task = detect_task()
+        task()
+finally:
+    # Safe stop: runs on finish, on any error, or when stopped from Thonny
+    set_motors(0, 0)
+    BUZZER.off()
+    STRIP.fill(OFF)
+    STRIP.write()
 
 
 # =====================================================================
